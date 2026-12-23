@@ -94,6 +94,9 @@ public:
 		int32_t transEnv = 0;  ///< q30 amplitude of the transient's attack burst (2^30 = 1.0)
 		int32_t pitchDrop = 0; ///< q24 pitch ratio the next block starts from (2^24 = 1.0)
 		int32_t onset = 0;     ///< samples left in the note-onset ramp that keeps the noise/click start from stepping
+		int32_t wireLow = 0;   ///< the snare wire's bandpass state (its lowpass path), q31
+		int32_t wireBand = 0;  ///< the snare wire's bandpass state (its bandpass path), q31
+		int32_t bodyState = 0; ///< the body tone's darkening one-pole state, q31
 	} drum_;
 
 	int32_t filterGainLastTime;

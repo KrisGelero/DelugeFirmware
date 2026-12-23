@@ -1248,6 +1248,10 @@ Language english{
         {STRING_FOR_PARAM_LOCAL_DRUM_TUNE, "Drum tune"},
         {STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY, "Drum noise decay"},
         {STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT, "Drum transient"},
+        {STRING_FOR_PARAM_LOCAL_DRUM_NOISE_TONE, "Drum noise tone"},
+        {STRING_FOR_PARAM_LOCAL_DRUM_DRIVE, "Drum drive"},
+        {STRING_FOR_PARAM_LOCAL_DRUM_BODY_TONE, "Drum body tone"},
+        {STRING_FOR_PARAM_LOCAL_DRUM_CLICK_TONE, "Drum click tone"},
         {STRING_FOR_DRUM_DECAY_SHORT, "DEC"},
         {STRING_FOR_DRUM_PITCH_DROP_SHORT, "PDR"},
         {STRING_FOR_DRUM_PDROP_TIME_SHORT, "PDT"},
@@ -1256,6 +1260,10 @@ Language english{
         {STRING_FOR_DRUM_TUNE_SHORT, "TUN"},
         {STRING_FOR_DRUM_NOISE_DECAY_SHORT, "NDE"},
         {STRING_FOR_DRUM_TRANSIENT_SHORT, "TRN"},
+        {STRING_FOR_DRUM_NOISE_TONE_SHORT, "NTO"},
+        {STRING_FOR_DRUM_DRIVE_SHORT, "DRV"},
+        {STRING_FOR_DRUM_BODY_TONE_SHORT, "BOD"},
+        {STRING_FOR_DRUM_CLICK_TONE_SHORT, "CLT"},
     },
 };
 } // namespace deluge::l10n::built_in

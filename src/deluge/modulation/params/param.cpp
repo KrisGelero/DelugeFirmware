@@ -172,6 +172,10 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_DRUM_TUNE]                = "Drum tune",
 	    [LOCAL_DRUM_NOISE_DECAY]         = "Drum noise decay",
 	    [LOCAL_DRUM_TRANSIENT]           = "Drum transient",
+	    [LOCAL_DRUM_NOISE_TONE]          = "Drum noise tone",
+	    [LOCAL_DRUM_DRIVE]               = "Drum drive",
+	    [LOCAL_DRUM_BODY_TONE]           = "Drum body tone",
+	    [LOCAL_DRUM_CLICK_TONE]          = "Drum click tone",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
 	    [GLOBAL_REVERB_AMOUNT]           = "Reverb amt",
@@ -340,6 +344,10 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_DRUM_TUNE] = STRING_FOR_PARAM_LOCAL_DRUM_TUNE,
 	    [LOCAL_DRUM_NOISE_DECAY] = STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY,
 	    [LOCAL_DRUM_TRANSIENT] = STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT,
+	    [LOCAL_DRUM_NOISE_TONE] = STRING_FOR_PARAM_LOCAL_DRUM_NOISE_TONE,
+	    [LOCAL_DRUM_DRIVE] = STRING_FOR_PARAM_LOCAL_DRUM_DRIVE,
+	    [LOCAL_DRUM_BODY_TONE] = STRING_FOR_PARAM_LOCAL_DRUM_BODY_TONE,
+	    [LOCAL_DRUM_CLICK_TONE] = STRING_FOR_PARAM_LOCAL_DRUM_CLICK_TONE,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
 	    [GLOBAL_REVERB_AMOUNT] = STRING_FOR_PARAM_GLOBAL_REVERB_AMOUNT,
@@ -857,6 +865,14 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 			return "drumNoiseDecay";
 		case LOCAL_DRUM_TRANSIENT:
 			return "drumTransient";
+		case LOCAL_DRUM_NOISE_TONE:
+			return "drumNoiseTone";
+		case LOCAL_DRUM_DRIVE:
+			return "drumDrive";
+		case LOCAL_DRUM_BODY_TONE:
+			return "drumBodyTone";
+		case LOCAL_DRUM_CLICK_TONE:
+			return "drumClickTone";
 		case LOCAL_MODULATOR_0_FEEDBACK:
 			return "modulator1Feedback";
 

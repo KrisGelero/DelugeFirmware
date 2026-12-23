@@ -177,6 +177,10 @@ int32_t getParamNeutralValue(int32_t p) {
 	case params::LOCAL_DRUM_CLICK_DECAY:
 	case params::LOCAL_DRUM_TUNE:
 	case params::LOCAL_DRUM_TRANSIENT:
+	case params::LOCAL_DRUM_NOISE_TONE:
+	case params::LOCAL_DRUM_DRIVE:
+	case params::LOCAL_DRUM_BODY_TONE:
+	case params::LOCAL_DRUM_CLICK_TONE:
 		return 0; // unused: dedicated branches in getFinalParameterValueExpWithDumbEnvelopeHack
 	case params::LOCAL_DRUM_CLICK_VOLUME:
 		return 1048576; // click amplitude (plain exp path)
@@ -280,13 +284,16 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 		int64_t scaled = ((int64_t)patchedValue + 536870912) * 12288;
 		return (int32_t)(scaled >> 30); // semitones << 8, in [0, 12288]
 	}
-	// DrumSynth TRANSIENT: the attack burst's amount. The knob's whole 0..50 range lands on patched
-	// 0..~2^31 (see getParamFromUserValue); only the positive half becomes boost, so the parameter's
-	// default and any patch saved before it existed render with the transient off. Knob 50 = +100%
-	// on each body envelope's attack.
-	if (p == params::LOCAL_DRUM_TRANSIENT) {
-		// patched >> 1 puts knob 50's ~2^31 at exactly 2^30 = +100%; a cable-driven negative stays at 0 (off),
-		// never cutting the attack below the body's normal envelope.
+	// DrumSynth TRANSIENT, NOISE_TONE, DRIVE, BODY_TONE and CLICK_TONE: the unipolar "off at knob 0" family.
+	// The knob's whole 0..50 range lands on patched 0..~2^31 (see getParamFromUserValue); only the positive half
+	// becomes effect amount, so each parameter's default and any patch saved before it existed render with it off.
+	// Knob 50 lands on exactly 2^30 = full amount of whatever the engine reads it as: +100% attack boost
+	// (TRANSIENT), the bandpass table's top (NOISE_TONE), 2x drive gain (DRIVE), the deepest tone cut (BODY_TONE)
+	// or a purely tonal click (CLICK_TONE).
+	if (p == params::LOCAL_DRUM_TRANSIENT || p == params::LOCAL_DRUM_NOISE_TONE || p == params::LOCAL_DRUM_DRIVE
+	    || p == params::LOCAL_DRUM_BODY_TONE || p == params::LOCAL_DRUM_CLICK_TONE) {
+		// patched >> 1 puts knob 50's ~2^31 at exactly 2^30; a cable-driven negative stays at 0 (off), never
+		// pushing the effect below its no-op point.
 		return patchedValue > 0 ? patchedValue >> 1 : 0;
 	}
 	// DrumSynth time params: knob position to a decay time constant in samples, on a logarithmic 1ms..3s scale
@@ -1465,7 +1472,13 @@ int32_t getParamFromUserValue(uint8_t p, int8_t userValue) {
 		return userValue * 21474836;
 
 	case params::LOCAL_DRUM_TRANSIENT:
-		return userValue * 42949672; // unipolar: the whole 0..50 knob lands on 0..~2^31, knob 0 = transient off
+	case params::LOCAL_DRUM_NOISE_TONE:
+	case params::LOCAL_DRUM_DRIVE:
+	case params::LOCAL_DRUM_BODY_TONE:
+	case params::LOCAL_DRUM_CLICK_TONE:
+		// unipolar: the whole 0..50 knob lands on 0..~2^31, knob 0 = the effect off (see the family branch in
+		// getFinalParameterValueExpWithDumbEnvelopeHack)
+		return userValue * 42949672;
 
 	case params::UNPATCHED_START + params::UNPATCHED_BASS:
 	case params::UNPATCHED_START + params::UNPATCHED_TREBLE:

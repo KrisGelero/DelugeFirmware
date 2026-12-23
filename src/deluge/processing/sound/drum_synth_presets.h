@@ -38,6 +38,10 @@ struct DrumSynthPreset {
 	int8_t clickVolume;   // LOCAL_DRUM_CLICK_VOLUME: the transient click's level
 	int8_t clickDecay;    // LOCAL_DRUM_CLICK_DECAY: the transient click's length
 	int8_t transient;     // LOCAL_DRUM_TRANSIENT: the attack burst's amount, 0 = off
+	int8_t noiseTone;     // LOCAL_DRUM_NOISE_TONE: the noise body's bandpass center (snare wire), 0 = off
+	int8_t drive;         // LOCAL_DRUM_DRIVE: the output's saturation, 0 = off
+	int8_t bodyTone;      // LOCAL_DRUM_BODY_TONE: the tone body's darkening, 0 = off
+	int8_t clickTone;     // LOCAL_DRUM_CLICK_TONE: the click's noise-to-tone mix, 0 = pure noise
 	int8_t oscVolume;     // LOCAL_OSC_A_VOLUME: the tone's level
 	int8_t noiseVolume;   // LOCAL_NOISE_VOLUME: the noise's level
 	OscType oscType;      // The tone's oscillator type

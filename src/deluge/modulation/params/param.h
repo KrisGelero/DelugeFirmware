@@ -133,6 +133,10 @@ enum Local : ParamType {
 	LOCAL_DRUM_TUNE,
 	LOCAL_DRUM_NOISE_DECAY,
 	LOCAL_DRUM_TRANSIENT,
+	LOCAL_DRUM_NOISE_TONE,
+	LOCAL_DRUM_DRIVE,
+	LOCAL_DRUM_BODY_TONE,
+	LOCAL_DRUM_CLICK_TONE,
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,

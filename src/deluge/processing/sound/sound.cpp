@@ -271,9 +271,18 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_DRUM_NOISE_DECAY].setCurrentValueBasicForSetup(
 	    getParamFromUserValue(params::LOCAL_DRUM_NOISE_DECAY, 30));
 	// Transient off by default: knob 0 through the unipolar user-value path, so new sounds and patches saved before
-	// the param existed (which never wrote the attribute) both start without the attack burst.
+	// the param existed (which never wrote the attribute) both start without the attack burst. The four character
+	// params (noise tone, drive, body tone, click tone) start off the same way, for the same reason.
 	patchedParams->params[params::LOCAL_DRUM_TRANSIENT].setCurrentValueBasicForSetup(
 	    getParamFromUserValue(params::LOCAL_DRUM_TRANSIENT, 0));
+	patchedParams->params[params::LOCAL_DRUM_NOISE_TONE].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_NOISE_TONE, 0));
+	patchedParams->params[params::LOCAL_DRUM_DRIVE].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_DRIVE, 0));
+	patchedParams->params[params::LOCAL_DRUM_BODY_TONE].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_BODY_TONE, 0));
+	patchedParams->params[params::LOCAL_DRUM_CLICK_TONE].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_CLICK_TONE, 0));
 }
 
 void Sound::setupSampleRowModes() {
@@ -1450,6 +1459,26 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		ENSURE_PARAM_MANAGER_EXISTS
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_TRANSIENT, readAutomationUpToPos);
 		reader.exitTag("drumTransient");
+	}
+	else if (!strcmp(tagName, "drumNoiseTone")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_NOISE_TONE, readAutomationUpToPos);
+		reader.exitTag("drumNoiseTone");
+	}
+	else if (!strcmp(tagName, "drumDrive")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_DRIVE, readAutomationUpToPos);
+		reader.exitTag("drumDrive");
+	}
+	else if (!strcmp(tagName, "drumBodyTone")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_BODY_TONE, readAutomationUpToPos);
+		reader.exitTag("drumBodyTone");
+	}
+	else if (!strcmp(tagName, "drumClickTone")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_CLICK_TONE, readAutomationUpToPos);
+		reader.exitTag("drumClickTone");
 	}
 
 	else if (!strcmp(tagName, "midiOutput")) {
@@ -3488,6 +3517,10 @@ void Sound::applyDrumSynthPreset(const DrumSynthPreset& preset, ModelStackWithTh
 	setParam(params::LOCAL_DRUM_CLICK_VOLUME, preset.clickVolume);
 	setParam(params::LOCAL_DRUM_CLICK_DECAY, preset.clickDecay);
 	setParam(params::LOCAL_DRUM_TRANSIENT, preset.transient);
+	setParam(params::LOCAL_DRUM_NOISE_TONE, preset.noiseTone);
+	setParam(params::LOCAL_DRUM_DRIVE, preset.drive);
+	setParam(params::LOCAL_DRUM_BODY_TONE, preset.bodyTone);
+	setParam(params::LOCAL_DRUM_CLICK_TONE, preset.clickTone);
 
 	// The tone and the noise: their levels and the tone's oscillator
 	setParam(params::LOCAL_OSC_A_VOLUME, preset.oscVolume);
@@ -4730,6 +4763,22 @@ bool Sound::readParamTagFromFile(Deserializer& reader, char const* tagName, Para
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_TRANSIENT, readAutomationUpToPos);
 		reader.exitTag("drumTransient");
 	}
+	else if (!strcmp(tagName, "drumNoiseTone")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_NOISE_TONE, readAutomationUpToPos);
+		reader.exitTag("drumNoiseTone");
+	}
+	else if (!strcmp(tagName, "drumDrive")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_DRIVE, readAutomationUpToPos);
+		reader.exitTag("drumDrive");
+	}
+	else if (!strcmp(tagName, "drumBodyTone")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_BODY_TONE, readAutomationUpToPos);
+		reader.exitTag("drumBodyTone");
+	}
+	else if (!strcmp(tagName, "drumClickTone")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_CLICK_TONE, readAutomationUpToPos);
+		reader.exitTag("drumClickTone");
+	}
 
 	else if (!strcmp(tagName, "envelope1")) {
 		reader.match('{');
@@ -5036,6 +5085,10 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	patchedParams->writeParamAsAttribute(writer, "drumTune", params::LOCAL_DRUM_TUNE, writeAutomation);
 	patchedParams->writeParamAsAttribute(writer, "drumNoiseDecay", params::LOCAL_DRUM_NOISE_DECAY, writeAutomation);
 	patchedParams->writeParamAsAttribute(writer, "drumTransient", params::LOCAL_DRUM_TRANSIENT, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumNoiseTone", params::LOCAL_DRUM_NOISE_TONE, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumDrive", params::LOCAL_DRUM_DRIVE, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumBodyTone", params::LOCAL_DRUM_BODY_TONE, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumClickTone", params::LOCAL_DRUM_CLICK_TONE, writeAutomation);
 
 	writer.writeOpeningTagEnd();
 

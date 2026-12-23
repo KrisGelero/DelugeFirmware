@@ -1684,6 +1684,14 @@ patched_param::IntegerDrum drumNoiseDecayMenu{STRING_FOR_DRUM_NOISE_DECAY_SHORT,
                                               STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY, params::LOCAL_DRUM_NOISE_DECAY};
 patched_param::IntegerDrum drumTransientMenu{STRING_FOR_DRUM_TRANSIENT_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT,
                                              params::LOCAL_DRUM_TRANSIENT};
+patched_param::IntegerDrum drumNoiseToneMenu{STRING_FOR_DRUM_NOISE_TONE_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_NOISE_TONE,
+                                             params::LOCAL_DRUM_NOISE_TONE};
+patched_param::IntegerDrum drumDriveMenu{STRING_FOR_DRUM_DRIVE_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_DRIVE,
+                                         params::LOCAL_DRUM_DRIVE};
+patched_param::IntegerDrum drumBodyToneMenu{STRING_FOR_DRUM_BODY_TONE_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_BODY_TONE,
+                                            params::LOCAL_DRUM_BODY_TONE};
+patched_param::IntegerDrum drumClickToneMenu{STRING_FOR_DRUM_CLICK_TONE_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_CLICK_TONE,
+                                             params::LOCAL_DRUM_CLICK_TONE};
 // The drum's own oscillator surface: the same source-0 controls the OSC1 page offers, on the same underlying
 // parameters, so the two pages always show and set the same wave, level and width
 osc::Type drumTypeMenu{STRING_FOR_TYPE, STRING_FOR_OSC_TYPE_MENU_TITLE, 0};
@@ -1693,7 +1701,8 @@ osc::PulseWidth drumPulseWidthMenu{STRING_FOR_PULSE_WIDTH, STRING_FOR_OSC_P_WIDT
 submenu::DrumSynth drumSynthMenu{
     STRING_FOR_DRUM_SYNTH,
     {&drumTypeMenu, &drumTuneMenu, &drumDecayMenu, &drumNoiseDecayMenu, &drumPitchDropMenu, &drumPitchDropTimeMenu,
-     &drumClickVolumeMenu, &drumClickDecayMenu, &drumTransientMenu, &drumOscVolumeMenu, &drumPulseWidthMenu},
+     &drumClickVolumeMenu, &drumClickDecayMenu, &drumTransientMenu, &drumNoiseToneMenu, &drumDriveMenu,
+     &drumBodyToneMenu, &drumClickToneMenu, &drumOscVolumeMenu, &drumPulseWidthMenu},
 };
 
 HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};

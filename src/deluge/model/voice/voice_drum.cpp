@@ -4,6 +4,9 @@
 /// One tone oscillator (source 0) tuned by LOCAL_DRUM_TUNE, with an optional pitch drop that glides down *to* that
 /// tune, the noise source the common path already put in @p oscBuffer on its own LOCAL_DRUM_NOISE_DECAY envelope, and
 /// an optional noise "click" transient, plus a LOCAL_DRUM_TRANSIENT burst that snaps the attack of both bodies.
+/// Four character stages sit on top, each running only while its param is non-zero: the snare wire's bandpass on
+/// the noise (LOCAL_DRUM_NOISE_TONE), the output's soft-clip drive (LOCAL_DRUM_DRIVE), the tone body's darkening
+/// one-pole (LOCAL_DRUM_BODY_TONE) and the click's noise-to-tone mix (LOCAL_DRUM_CLICK_TONE).
 /// Giving the tone, the noise and the click each their own one-pole decay is what
 /// lets a voice be a deep 808-style kick (low tune + fast pitch drop + click), a snare (short tone under a longer
 /// noise sizzle), or a hat (almost pure noise) - without any of them sharing a single curve.
@@ -13,7 +16,7 @@
 /// and no paired sources, that's a handful of instructions per sample - comfortably inside the budget for several
 /// drum pads sounding at once.
 ///
-/// The eight DrumSynth params (LOCAL_DRUM_*) are only read here; see param.h and voice_drum's use below.
+/// The twelve DrumSynth params (LOCAL_DRUM_*) are only read here; see param.h and voice_drum's use below.
 
 #include "definitions_cxx.hpp"
 #include "dsp/oscillators/oscillator.h"
@@ -64,6 +67,33 @@ constexpr int32_t kTransEnvFloor = 1024;
 /// that the transient still reads as a crack. A power of two, so the fused loop's ramp >> 4 is exact.
 constexpr int32_t kDrumOnsetSamples = 16; // ~0.36 ms at 44.1 kHz
 
+/// The snare wire's bandpass centers: 2 * sin(pi * fc / 44.1 kHz) in q30, log-spaced from 300 Hz (index 0) to
+/// 6 kHz (index 32) - the classic 808/909 snare "wire" sits around index 20-28. LOCAL_DRUM_NOISE_TONE's knob
+/// position indexes this (param >> 25), so knob 50 lands on the top entry and knob 1 on 300 Hz.
+constexpr int32_t kWireFcQ30[33] = {
+    45891193,  50394103,  55338668,  60768146,  66730017,  73276384,  80464414,  88356826,  97022407,
+    106536588, 116982057, 128449424, 141037937, 154856249, 170023228, 186668820, 204934939, 224976397,
+    246961829, 271074610, 297513719, 326494494, 358249223, 393027457, 431095926, 472737887, 518251650,
+    567948001, 622146078, 681167185, 745325830, 814917058, 890198924,
+};
+
+/// The wire's fixed damping, 0.4 in q30: a resonance peak of roughly Q 2.5 - enough to read as "wire" on a snare
+/// or a metallic sheen on a hat, without the self-oscillation a lower damping would risk. The bandpass is stable
+/// for any center in (0, 2) with damping above zero, and the table's top is 0.83.
+constexpr int32_t kWireDampingQ30 = 429496730;
+
+/// The drive curve's coefficients, q30: the sound-level saturation's fifth-order polynomial (15z - 10z^3 + 3z^5) / 8,
+/// flat in value, slope and curvature at its +/-1 ceiling - the same character as the master bus's saturation, in
+/// fixed point so the fused loop never leaves integer maths.
+constexpr int32_t kDriveC1Q30 = 2013265920;  // 15/8
+constexpr int32_t kDriveC3Q30 = -1342177280; // -10/8
+constexpr int32_t kDriveC5Q30 = 402653184;   // 3/8
+
+/// The curve's zero-slope is 15/8, so the drive's gain into it carries 8/15 (q30) to cancel: with the gain at 1x
+/// the low-level slope through the whole stage is unity, and the knob only adds saturation, not loudness, until
+/// signals reach the curve's ceiling.
+constexpr int32_t kDriveCompQ30 = 572662475;
+
 /// Level parity with the other synth modes: the fused loop below scales every envelope product back up by 2,
 /// which puts the drum mix at exactly the scale the common path's noise pre-render and the oscillator's tone
 /// already arrive at. No makeup gain, no compressor - the shared VCA and output loop then treat a DrumSynth
@@ -74,6 +104,20 @@ constexpr int32_t kDrumOnsetSamples = 16; // ~0.36 ms at 44.1 kHz
 [[gnu::always_inline]] inline int32_t onePoleCoefficient(int32_t tau, int32_t minTau, int32_t maxTau) {
 	tau = std::clamp(tau, minTau, maxTau);
 	return (1 << 30) - ((1 << 30) / tau);
+}
+
+/// One sample of the drive's soft clip: the fused loop's output scale in, saturated out. @p gQ30 is the gain into
+/// the curve with the 15/8 compensation folded in (q30, up to 2x at knob 50): small signals pass at the drive's
+/// gain and loud ones compress into the ceiling, which the final saturating shift enforces. Every intermediate is
+/// sized to stay inside int32 - the curve's output never exceeds its q30 ceiling, and the only shift that could
+/// overflow is that last one, which saturates.
+[[gnu::always_inline]] inline int32_t driveSample(int32_t x, int32_t gQ30) {
+	int32_t z = multiply_32x32_rshift32(x >> 1, gQ30) << 2; // the curve's input, q30 (+/-2^30 = +/-1)
+	z = z > (1 << 30) ? (1 << 30) : (z < -(1 << 30) ? -(1 << 30) : z);
+	int32_t z2 = multiply_32x32_rshift32(z, z) << 2;
+	int32_t t = kDriveC3Q30 + (multiply_32x32_rshift32(z2, kDriveC5Q30) << 2); // kC3 + z2 * kC5
+	int32_t u = kDriveC1Q30 + (multiply_32x32_rshift32(z2, t) << 2);           // kC1 + z2 * t
+	return lshiftAndSaturate<1>(multiply_32x32_rshift32(z, u) << 2);           // curve(z), back at the sample scale
 }
 
 } // namespace
@@ -107,6 +151,28 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	int32_t transBoost = std::clamp(paramFinalValues[params::LOCAL_DRUM_TRANSIENT], (int32_t)0, (int32_t)(1 << 30));
 	int32_t aTrans = onePoleCoefficient(kTransientTauSamples, 16, 131088);
 
+	// The four character params, all on the transient's unipolar "off at knob 0" mapping (0..2^30, see
+	// getFinalParameterValueExpWithDumbEnvelopeHack). Each stage in the fused loop is gated on its param being
+	// non-zero, so a sound that never touches them pays nothing for them.
+	int32_t wireParam = std::clamp(paramFinalValues[params::LOCAL_DRUM_NOISE_TONE], (int32_t)0, (int32_t)(1 << 30));
+	bool wireOn = wireParam != 0;
+	int32_t wireFcQ30 = wireOn ? kWireFcQ30[std::min(wireParam >> 25, (int32_t)32)] : 0;
+
+	int32_t driveParam = std::clamp(paramFinalValues[params::LOCAL_DRUM_DRIVE], (int32_t)0, (int32_t)(1 << 30));
+	bool driveOn = driveParam != 0;
+	// The gain into the curve: 1x just above knob 0, up to 2x at knob 50, compensation folded in.
+	int32_t driveG = driveOn ? kDriveCompQ30 + (int32_t)(((int64_t)kDriveCompQ30 * driveParam) >> 30) : 0;
+
+	int32_t bodyToneParam = std::clamp(paramFinalValues[params::LOCAL_DRUM_BODY_TONE], (int32_t)0, (int32_t)(1 << 30));
+	bool bodyToneOn = bodyToneParam != 0;
+	// The darkening one-pole's coefficient: 2^30 (the exact bypass) just above knob 0, down to 2^26 - a ~440 Hz
+	// cutoff - at knob 50. Linear in the coefficient, so the cutoff falls fast at first and settles: a tone control.
+	int32_t aBodyTone = bodyToneOn ? (1 << 30) - (int32_t)(((int64_t)bodyToneParam * 15) >> 4) : (1 << 30);
+
+	// The click's noise-to-tone mix: 0 = the pure noise click, 2^30 = the click is purely the tone's waveform.
+	int32_t clickToneMix = std::clamp(paramFinalValues[params::LOCAL_DRUM_CLICK_TONE], (int32_t)0, (int32_t)(1 << 30));
+	bool clickToneOn = clickToneMix != 0;
+
 	// --- the drum's fundamental: the note the drum was triggered with, moved by LOCAL_DRUM_TUNE. Every kit drum is
 	// triggered at the same note, so without this the lowest frequency a drum voice could reach was that note's pitch
 	// - far too high for a kick. The pitch drop below glides down *to* this fundamental, not to the triggered note.
@@ -122,6 +188,9 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 		drum_.noiseEnv = 1 << 30;
 		drum_.clickEnv = clickOn ? (1 << 30) : 0;
 		drum_.transEnv = transBoost;
+		drum_.wireLow = 0;
+		drum_.wireBand = 0;
+		drum_.bodyState = 0;
 		drum_.pitchDrop = kPitchDropRatioQ24[pdSemis];
 		drum_.onset = kDrumOnsetSamples;
 		// Every hit restarts the waveform from a defined point, exactly like the oscillator menu's retrigger-phase
@@ -199,6 +268,9 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	int32_t clickEnv = drum_.clickEnv;
 	int32_t transEnv = drum_.transEnv;
 	int32_t onset = drum_.onset;
+	int32_t wireLow = drum_.wireLow;
+	int32_t wireBand = drum_.wireBand;
+	int32_t bodyState = drum_.bodyState;
 
 	int32_t* __restrict__ out = oscBuffer;
 	int32_t const* __restrict__ tone = temp;
@@ -209,6 +281,26 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 		// samples keeps their note-on from stepping, which is what a white-noise step that large sounds like - a
 		// pop. The tone is not ramped: its phase now restarts at a zero-crossing, so it has no step to hide.
 		int32_t ramp = onset > 0 ? (kDrumOnsetSamples - onset) : kDrumOnsetSamples;
+		int32_t toneRaw = *tone;
+		int32_t toneSample = toneRaw;
+		if (bodyToneOn) {
+			// The tone body's darkening one-pole, y += k * (x - y): at knob 0+ k is 2^30 and this is the exact
+			// bypass; as the knob rises the body loses its top, down to a ~440 Hz cutoff at knob 50. The state
+			// starts at zero, which is where the tone's own restarted phase begins anyway.
+			bodyState += multiply_32x32_rshift32(toneRaw - bodyState, aBodyTone) << 2;
+			toneSample = bodyState;
+		}
+		int32_t noiseSample = *out;
+		if (wireOn) {
+			// The snare wire: a two-pole state-variable bandpass on the noise body (the Chamberlin form the
+			// sound's SVF is built from, here mono and inline), fixed damping ~Q 2.5, center from the knob.
+			// low/band carry across samples and blocks; the band output is what the noise envelope then shapes.
+			int32_t lowNew = wireLow + (multiply_32x32_rshift32(wireBand, wireFcQ30) << 2);
+			int32_t high = noiseSample - lowNew - (multiply_32x32_rshift32(wireBand, kWireDampingQ30) << 2);
+			wireBand = (multiply_32x32_rshift32(high, wireFcQ30) << 2) + lowNew;
+			wireLow = lowNew;
+			noiseSample = wireBand;
+		}
 		// Each product is scaled back up by 2: smmul's >>32 turns the q30 envelopes into quarter-level, and the
 		// <<2 puts the sum back at exactly the scale the noise pre-render and the tone arrive at. With the scaling
 		// exact - and no makeup gain or compressor - this leaves the engine at the same level the other synth modes
@@ -222,23 +314,39 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 			uint32_t noiseEnvU = (uint32_t)noiseEnv + (uint32_t)transEnv;
 			int32_t toneEnv = toneEnvU > 0x7FFFFFFF ? (int32_t)0x7FFFFFFF : (int32_t)toneEnvU;
 			int32_t noiseEnvNow = noiseEnvU > 0x7FFFFFFF ? (int32_t)0x7FFFFFFF : (int32_t)noiseEnvU;
-			sample = ((multiply_32x32_rshift32(*out, noiseEnvNow) << 2) * ramp) >> 4;
-			sample += multiply_32x32_rshift32(*tone, toneEnv) << 2;
+			sample = ((multiply_32x32_rshift32(noiseSample, noiseEnvNow) << 2) * ramp) >> 4;
+			sample += multiply_32x32_rshift32(toneSample, toneEnv) << 2;
 			transEnv = multiply_32x32_rshift32(transEnv, aTrans) << 2;
 			if (transEnv < kTransEnvFloor) {
 				transEnv = 0;
 			}
 		}
 		else {
-			sample = ((multiply_32x32_rshift32(*out, noiseEnv) << 2) * ramp) >> 4;
-			sample += multiply_32x32_rshift32(*tone, decayEnv) << 2;
+			sample = ((multiply_32x32_rshift32(noiseSample, noiseEnv) << 2) * ramp) >> 4;
+			sample += multiply_32x32_rshift32(toneSample, decayEnv) << 2;
 		}
 		if (clickOn && clickEnv > kClickEnvFloor) {
 			// The click's amplitude carries the same <<2, so it renders at exactly the scale of the common path's
 			// noise pre-render - getNoise() * amplitude >> 32 - at the same level.
 			int32_t clickAmp = multiply_32x32_rshift32(clickAmpBase, clickEnv) << 2;
-			sample += (multiply_32x32_rshift32(getNoise(), clickAmp) * ramp) >> 4;
+			int32_t clickSrc;
+			if (clickToneOn) {
+				// The click's tonal component: crossfaded from the noise click toward the tone's raw waveform -
+				// the 808 kick's pitched beater, a rimshot's ping. Both terms carry the click's own <<2, so the
+				// mix is level-neutral; at knob 50 the click is purely tonal, following the tone's phase.
+				clickSrc = (multiply_32x32_rshift32(getNoise(), (1 << 30) - clickToneMix) << 2)
+				           + (multiply_32x32_rshift32(toneRaw, clickToneMix) << 2);
+			}
+			else {
+				clickSrc = getNoise();
+			}
+			sample += (multiply_32x32_rshift32(clickSrc, clickAmp) * ramp) >> 4;
 			clickEnv = multiply_32x32_rshift32(clickEnv, aClick) << 2;
+		}
+		if (driveOn) {
+			// The output's soft clip: bodies, click and transient burst all go through the same saturation, so
+			// the drive glues the whole hit and adds its harmonics where it compresses.
+			sample = driveSample(sample, driveG);
 		}
 		if (onset > 0) {
 			onset--;
@@ -252,4 +360,7 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	drum_.clickEnv = clickEnv;
 	drum_.transEnv = transEnv;
 	drum_.onset = onset;
+	drum_.wireLow = wireLow;
+	drum_.wireBand = wireBand;
+	drum_.bodyState = bodyState;
 }
