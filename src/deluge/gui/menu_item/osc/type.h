@@ -51,10 +51,38 @@ public:
 	static constexpr std::array kAnalogTypes{OscType::SINE, OscType::SQUARE, OscType::SAW};
 	/// SynthMode::PHYSICAL offers its exciters, each stored as one of those: pluck, strike, noise, pitched, pulsed
 	static constexpr auto kPhysicalTypes = deluge::model::voice::kPhysicalOscillatorTypes;
+	/// SynthMode::DRUM offers only the waves its engine renders (voice_drum.cpp): anything else there would fall
+	/// back to a sine, so it is not offered
+	static constexpr std::array kDrumTypes{OscType::SINE,          OscType::TRIANGLE, OscType::SQUARE,
+	                                       OscType::ANALOG_SQUARE, OscType::SAW,      OscType::ANALOG_SAW_2,
+	                                       OscType::SUPERSAW};
 
-	/// Whether the mode offers its own short list of types (kAnalogTypes or kPhysicalTypes)
+	/// Whether the mode offers its own short list of types (kAnalogTypes, kPhysicalTypes or kDrumTypes)
 	static bool paired() { return synth_mode::hasPairedSources(soundEditor.currentSound->synthMode); }
 	static bool physical() { return synth_mode::usesPhysicalModels(soundEditor.currentSound->synthMode); }
+	static bool drum() { return soundEditor.currentSound->synthMode == SynthMode::DRUM; }
+
+	/// Which of kDrumTypes @p type plays as; a type the drum engine would render as a sine reads as SINE
+	static int32_t drumIndex(OscType type) {
+		switch (type) {
+		case OscType::SINE:
+			return 0;
+		case OscType::TRIANGLE:
+			return 1;
+		case OscType::SQUARE:
+			return 2;
+		case OscType::ANALOG_SQUARE:
+			return 3;
+		case OscType::SAW:
+			return 4;
+		case OscType::ANALOG_SAW_2:
+			return 5;
+		case OscType::SUPERSAW:
+			return 6;
+		default:
+			return 0;
+		}
+	}
 
 	/// Which of kAnalogTypes @p type plays as (the engine's own rule: see voice_virtual_analog.cpp)
 	static int32_t analogIndex(OscType type) {
@@ -75,6 +103,10 @@ public:
 	}
 
 	void readCurrentValue() override {
+		if (drum()) {
+			setValue(drumIndex(soundEditor.currentSound->sources[sourceId_].oscType));
+			return;
+		}
 		if (paired()) {
 			const OscType type = soundEditor.currentSound->sources[sourceId_].oscType;
 			setValue(physical() ? physicalIndex(type) : analogIndex(type));
@@ -88,9 +120,10 @@ public:
 	}
 	void writeCurrentValue() override {
 		OscType oldValue = soundEditor.currentSound->sources[sourceId_].oscType;
-		auto newValue = physical() ? kPhysicalTypes[std::clamp<int32_t>(getValue(), 0, kPhysicalTypes.size() - 1)]
-		                : paired() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)]
-		                           : getValue<OscType>();
+		auto newValue = drum()       ? kDrumTypes[std::clamp<int32_t>(getValue(), 0, kDrumTypes.size() - 1)]
+		                : physical() ? kPhysicalTypes[std::clamp<int32_t>(getValue(), 0, kPhysicalTypes.size() - 1)]
+		                : paired()   ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)]
+		                             : getValue<OscType>();
 		if (!paired() && !mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
 			newValue = static_cast<OscType>(static_cast<int32_t>(newValue) + 1);
 		}
@@ -122,6 +155,12 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
+		if (drum()) {
+			return {l10n::getView(STRING_FOR_SINE),    l10n::getView(STRING_FOR_TRIANGLE),
+			        l10n::getView(STRING_FOR_SQUARE),  l10n::getView(STRING_FOR_ANALOG_SQUARE),
+			        l10n::getView(STRING_FOR_SAW),     l10n::getView(STRING_FOR_ANALOG_SAW),
+			        l10n::getView(STRING_FOR_SUPERSAW)};
+		}
 		if (physical()) {
 			return {l10n::getView(STRING_FOR_PLUCK), l10n::getView(STRING_FOR_STRIKE), l10n::getView(STRING_FOR_NOISE),
 			        l10n::getView(STRING_FOR_PITCHED_NOISE), l10n::getView(STRING_FOR_PULSED)};

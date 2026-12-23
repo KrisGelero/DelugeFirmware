@@ -1684,10 +1684,16 @@ patched_param::IntegerDrum drumNoiseDecayMenu{STRING_FOR_DRUM_NOISE_DECAY_SHORT,
                                               STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY, params::LOCAL_DRUM_NOISE_DECAY};
 patched_param::IntegerDrum drumTransientMenu{STRING_FOR_DRUM_TRANSIENT_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT,
                                              params::LOCAL_DRUM_TRANSIENT};
+// The drum's own oscillator surface: the same source-0 controls the OSC1 page offers, on the same underlying
+// parameters, so the two pages always show and set the same wave, level and width
+osc::Type drumTypeMenu{STRING_FOR_TYPE, STRING_FOR_OSC_TYPE_MENU_TITLE, 0};
+osc::source::Volume drumOscVolumeMenu{STRING_FOR_OSC_LEVEL_MENU_TITLE, params::LOCAL_OSC_A_VOLUME, 0};
+osc::PulseWidth drumPulseWidthMenu{STRING_FOR_PULSE_WIDTH, STRING_FOR_OSC_P_WIDTH_MENU_TITLE,
+                                   params::LOCAL_OSC_A_PHASE_WIDTH, 0};
 submenu::DrumSynth drumSynthMenu{
     STRING_FOR_DRUM_SYNTH,
-    {&drumTuneMenu, &drumDecayMenu, &drumNoiseDecayMenu, &drumPitchDropMenu, &drumPitchDropTimeMenu,
-     &drumClickVolumeMenu, &drumClickDecayMenu, &drumTransientMenu},
+    {&drumTypeMenu, &drumTuneMenu, &drumDecayMenu, &drumNoiseDecayMenu, &drumPitchDropMenu, &drumPitchDropTimeMenu,
+     &drumClickVolumeMenu, &drumClickDecayMenu, &drumTransientMenu, &drumOscVolumeMenu, &drumPulseWidthMenu},
 };
 
 HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
