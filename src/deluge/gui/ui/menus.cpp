@@ -165,6 +165,7 @@
 #include "gui/menu_item/patch_cable_strength/fixed.h"
 #include "gui/menu_item/patch_cables.h"
 #include "gui/menu_item/patched_param/integer.h"
+#include "gui/menu_item/patched_param/integer_drum.h"
 #include "gui/menu_item/patched_param/integer_non_fm.h"
 #include "gui/menu_item/patched_param/pan.h"
 #include "gui/menu_item/performance_session_view/editing_mode.h"
@@ -233,6 +234,7 @@
 #include "gui/menu_item/submenu/actual_source.h"
 #include "gui/menu_item/submenu/arp_mpe_submenu.h"
 #include "gui/menu_item/submenu/bend.h"
+#include "gui/menu_item/submenu/drum.h"
 #include "gui/menu_item/submenu/mod_fx.h"
 #include "gui/menu_item/submenu/modulator.h"
 #include "gui/menu_item/submenu/unison.h"
@@ -1665,6 +1667,27 @@ HorizontalMenu soundMasterMenu{
     {&synthModeMenu, &soundTemplateMenu, &volumeMenu, &panMenu, &stereoWidthMenu, &masterTransposeMenu, &vibratoMenu},
 };
 
+// DrumSynth - only relevant while the sound is in the DRUM synth mode
+patched_param::IntegerDrum drumDecayMenu{STRING_FOR_DRUM_DECAY_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_DECAY,
+                                         params::LOCAL_DRUM_DECAY};
+patched_param::IntegerDrum drumPitchDropMenu{STRING_FOR_DRUM_PITCH_DROP_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_PITCH_DROP,
+                                             params::LOCAL_DRUM_PITCH_DROP};
+patched_param::IntegerDrum drumPitchDropTimeMenu{STRING_FOR_DRUM_PDROP_TIME_SHORT,
+                                                 STRING_FOR_PARAM_LOCAL_DRUM_PDROP_TIME, params::LOCAL_DRUM_PDROP_TIME};
+patched_param::IntegerDrum drumClickVolumeMenu{
+    STRING_FOR_DRUM_CLICK_VOLUME_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_CLICK_VOLUME, params::LOCAL_DRUM_CLICK_VOLUME};
+patched_param::IntegerDrum drumClickDecayMenu{STRING_FOR_DRUM_CLICK_DECAY_SHORT,
+                                              STRING_FOR_PARAM_LOCAL_DRUM_CLICK_DECAY, params::LOCAL_DRUM_CLICK_DECAY};
+patched_param::IntegerDrum drumTuneMenu{STRING_FOR_DRUM_TUNE_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_TUNE,
+                                        params::LOCAL_DRUM_TUNE};
+patched_param::IntegerDrum drumNoiseDecayMenu{STRING_FOR_DRUM_NOISE_DECAY_SHORT,
+                                              STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY, params::LOCAL_DRUM_NOISE_DECAY};
+submenu::DrumSynth drumSynthMenu{
+    STRING_FOR_DRUM_SYNTH,
+    {&drumTuneMenu, &drumDecayMenu, &drumNoiseDecayMenu, &drumPitchDropMenu, &drumPitchDropTimeMenu,
+     &drumClickVolumeMenu, &drumClickDecayMenu},
+};
+
 HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
 
 Submenu soundFXMenu{
@@ -1695,6 +1718,7 @@ Submenu soundEditorRootMenu{
     {
         &soundEditorRootActionsMenu,
         &soundMasterMenu,
+        &drumSynthMenu,
         &arpMenu,
         &randomizerMenu,
         &audioCompMenu,
@@ -1730,6 +1754,7 @@ Submenu soundEditorRootMenuDrum{
     {
         &soundEditorRootDrumActionsMenu,
         &soundMasterMenu,
+        &drumSynthMenu,
         &arpMenu,
         &randomizerMenu,
         &audioCompMenu,
@@ -2259,7 +2284,7 @@ MenuItem* paramShortcutsForKitGlobalFX[][kDisplayHeight] = {
 };
 
 deluge::vector<HorizontalMenu*> horizontalMenusChainForSound = {
-    &recorderMenu, &soundMasterMenu,
+    &recorderMenu, &soundMasterMenu, &drumSynthMenu,
 	&sourceMenuGroup, &voiceMenuGroup, &envMenuGroup, &lfoMenuGroup,
 	&filtersMenuGroup, &eqMenu, &modFXMenu,
 	&reverbMenuGroup, &delayMenu, &soundDistortionMenu,

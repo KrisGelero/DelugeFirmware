@@ -306,6 +306,21 @@ const int32_t releaseRateTable64[65] = {
 458757, };
 
 
+// DrumSynth decay time constants in samples at 44.1 kHz, one per browser position: knob 0..50 maps onto
+// indices 0..64. Log-spaced from 44 samples (1 ms) to 132300 (3 s), each step x1.1333. Unlike
+// releaseRateTable64 (rates, decreasing), these are time constants (increasing): lower knob = shorter decay.
+const int32_t drumTauTable64[65] = {
+44, 50, 57, 64, 73, 82, 93, 106,
+120, 136, 154, 174, 198, 224, 254, 287,
+326, 369, 418, 474, 537, 609, 690, 782,
+887, 1005, 1139, 1291, 1463, 1658, 1879, 2129,
+2413, 2734, 3099, 3512, 3980, 4511, 5112, 5793,
+6566, 7441, 8433, 9557, 10831, 12274, 13910, 15765,
+17866, 20248, 22947, 26006, 29472, 33401, 37853, 42899,
+48618, 55099, 62444, 70767, 80201, 90892, 103008, 116739,
+132300, };
+
+
 const int32_t tanTable[65] = {
 0, 6040817, 12087756, 18146962, 24224633, 30327039, 36460554, 42631679,
 48847074, 55113581, 61438264, 67828436, 74291696, 80835969, 87469544, 94201124,

@@ -929,6 +929,7 @@
     "STRING_FOR_BAR": "Bar",
     "STRING_FOR_BELL": "Bell",
     "STRING_FOR_DRUM": "Drum",
+    "STRING_FOR_DRUM_SYNTH": "DrumSynth",
     "STRING_FOR_POSITION": "Position",
     "STRING_FOR_OSC_POSITION_MENU_TITLE": "Osc* position",
     "STRING_FOR_NOTE_RANGE": "Note range",
@@ -1226,6 +1227,22 @@
     "STRING_FOR_CANT_FREEZE_ARP_KIT_ROW": "Can't freeze: arp plays a row outside the kit arp",
     "STRING_FOR_CANT_FREEZE_ARP_AUTOMATION": "Can't freeze: automation in the way",
     "STRING_FOR_CANT_FREEZE_ARP_FILL_NOTES": "Can't freeze: fill notes in the way",
-    "STRING_FOR_CANT_FREEZE_ARP_NO_NOTES": "Nothing to freeze"
+    "STRING_FOR_CANT_FREEZE_ARP_NO_NOTES": "Nothing to freeze",
+    "STRING_FOR_PARAM_LOCAL_DRUM_DECAY": "Drum decay",
+    "STRING_FOR_PARAM_LOCAL_DRUM_PITCH_DROP": "Drum pitch drop",
+    "STRING_FOR_PARAM_LOCAL_DRUM_PDROP_TIME": "Drum pitch drop time",
+    "STRING_FOR_PARAM_LOCAL_DRUM_CLICK_VOLUME": "Drum click level",
+    "STRING_FOR_PARAM_LOCAL_DRUM_CLICK_DECAY": "Drum click decay",
+    "STRING_FOR_PARAM_LOCAL_DRUM_TUNE": "Drum tune",
+    "STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY": "Drum noise decay",
+    "STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT": "Drum transient",
+    "STRING_FOR_DRUM_DECAY_SHORT": "DEC",
+    "STRING_FOR_DRUM_PITCH_DROP_SHORT": "PDR",
+    "STRING_FOR_DRUM_PDROP_TIME_SHORT": "PDT",
+    "STRING_FOR_DRUM_CLICK_VOLUME_SHORT": "CLK",
+    "STRING_FOR_DRUM_CLICK_DECAY_SHORT": "CLD",
+    "STRING_FOR_DRUM_TUNE_SHORT": "TUN",
+    "STRING_FOR_DRUM_NOISE_DECAY_SHORT": "NDE",
+    "STRING_FOR_DRUM_TRANSIENT_SHORT": "TRN"
   }
 }

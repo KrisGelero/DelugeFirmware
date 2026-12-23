@@ -31,6 +31,7 @@ namespace synth_mode {
 /// The sound has FM modulator oscillators: their params, menus, phases and file tags.
 constexpr bool hasModulators(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 		return false;
@@ -47,6 +48,7 @@ constexpr bool hasModulators(SynthMode mode) {
 /// both. Otherwise each modulator stays on its own source.
 constexpr bool allowsModulatorRouting(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -61,6 +63,7 @@ constexpr bool allowsModulatorRouting(SynthMode mode) {
 /// The sources' carrier feedback params are patchable, editable and rendered.
 constexpr bool hasCarrierFeedback(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 		return false;
@@ -76,6 +79,7 @@ constexpr bool hasCarrierFeedback(SynthMode mode) {
 /// Otherwise every source renders as a sine whatever its stored osc type.
 constexpr bool oscTypeApplies(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -94,6 +98,7 @@ constexpr bool mayHaveResourceOscillators(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 		return true;
+	case SynthMode::DRUM:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
@@ -108,6 +113,7 @@ constexpr bool allowsSampleOscillators(SynthMode mode) {
 	switch (mode) {
 	case SynthMode::SUBTRACTIVE:
 		return true;
+	case SynthMode::DRUM:
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -120,6 +126,7 @@ constexpr bool allowsSampleOscillators(SynthMode mode) {
 /// Osc types are limited to kLastRingmoddableOscType, so the only file a source can load is a wavetable.
 constexpr bool limitsToRingmoddableOscTypes(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 		return false;
@@ -135,6 +142,7 @@ constexpr bool limitsToRingmoddableOscTypes(SynthMode mode) {
 /// Otherwise both sources are always active and are multiplied together at a fixed level.
 constexpr bool sourceVolumeApplies(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -149,6 +157,7 @@ constexpr bool sourceVolumeApplies(SynthMode mode) {
 /// A note can only sound if both sources can: one that can't (say, a wavetable with no file) silences the voice.
 constexpr bool requiresBothSources(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -163,6 +172,7 @@ constexpr bool requiresBothSources(SynthMode mode) {
 /// The noise source is rendered, and its volume param is patchable and has a menu.
 constexpr bool hasNoise(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -180,6 +190,7 @@ constexpr bool allowsOscSync(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 		return true;
+	case SynthMode::DRUM:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
@@ -192,6 +203,7 @@ constexpr bool allowsOscSync(SynthMode mode) {
 /// along with the unison compensation, to save a multiply per sample.
 constexpr bool appliesOverallAmplitudeAfterFilter(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -206,6 +218,7 @@ constexpr bool appliesOverallAmplitudeAfterFilter(SynthMode mode) {
 /// A mod knob set to a filter frequency can be switched between LPF, HPF and EQ by pressing it.
 constexpr bool allowsFilterCycling(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -221,6 +234,7 @@ constexpr bool allowsFilterCycling(SynthMode mode) {
 /// OscAuxData: so code for other osc types (the supersaw's side phases) must leave that union alone.
 constexpr bool usesAnalogOscillators(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
@@ -238,6 +252,7 @@ constexpr bool usesAnalogOscillators(SynthMode mode) {
 /// menus take the pair's names; and the engine ramps those params itself.
 constexpr bool hasPairedSources(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
@@ -253,6 +268,7 @@ constexpr bool hasPairedSources(SynthMode mode) {
 /// keeps apart from its unison parts (Voice::physical_)
 constexpr bool usesPhysicalModels(SynthMode mode) {
 	switch (mode) {
+	case SynthMode::DRUM:
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:

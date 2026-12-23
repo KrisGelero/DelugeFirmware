@@ -1761,6 +1761,13 @@ skipUnisonPart: { } break; }
 		renderPhysical(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
 		               sourceAmplitudesNow, sourceAmplitudes);
 		break;
+
+	case SynthMode::DRUM:
+		// Mono: the tone is added to whatever the common path left in oscBuffer (noise, or silence). Source 0's
+		// amplitude ramp is handed to the engine so it can render the tone at the right level in one pass.
+		renderDrum(sound, oscBuffer, numSamples, overallPitchAdjust, sourceAmplitudesNow[0],
+		           sourceAmplitudeIncrements[0], firstRender);
+		break;
 	}
 
 	const Sound::VoiceSaturation saturation = sound.voiceSaturation;

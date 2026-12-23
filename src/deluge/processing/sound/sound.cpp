@@ -249,6 +249,27 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_OSC_B_PITCH_ADJUST].setCurrentValueBasicForSetup(0);       // Don't change
 	patchedParams->params[params::LOCAL_MODULATOR_0_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
 	patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
+
+	// DrumSynth starting points (voice_drum.cpp): a low, mid-short body - the tune sits well under the note kit drums
+	// are triggered with, so the voice starts out in kick/tom territory instead of as a mid-range blip - no pitch drop,
+	// and the click off
+	patchedParams->params[params::LOCAL_DRUM_DECAY].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_DECAY, 30));
+	// Raw 0 would mean +24 semitones of pitch drop under the linear mapping; go through the user-value path so
+	// knob position 0 (no drop) is the starting point.
+	patchedParams->params[params::LOCAL_DRUM_PITCH_DROP].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_PITCH_DROP, 0));
+	patchedParams->params[params::LOCAL_DRUM_PDROP_TIME].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_PDROP_TIME, 25));
+	patchedParams->params[params::LOCAL_DRUM_CLICK_VOLUME].setCurrentValueBasicForSetup(-2147483648);
+	patchedParams->params[params::LOCAL_DRUM_CLICK_DECAY].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_CLICK_DECAY, 10));
+	// Knob 12: -24 semitones under the triggered note (about 65 Hz from middle C), through the same user-value
+	// path LOCAL_DRUM_TUNE's linear scaling (functions.cpp) reads.
+	patchedParams->params[params::LOCAL_DRUM_TUNE].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_TUNE, 12));
+	patchedParams->params[params::LOCAL_DRUM_NOISE_DECAY].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_DRUM_NOISE_DECAY, 30));
 }
 
 void Sound::setupSampleRowModes() {
@@ -1386,6 +1407,42 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_FOLD, readAutomationUpToPos);
 		reader.exitTag("waveFold");
 	}
+	else if (!strcmp(tagName, "drumDecay")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_DECAY, readAutomationUpToPos);
+		reader.exitTag("drumDecay");
+	}
+	else if (!strcmp(tagName, "drumPitchDrop")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_PITCH_DROP, readAutomationUpToPos);
+		reader.exitTag("drumPitchDrop");
+	}
+	else if (!strcmp(tagName, "drumPitchDropTime")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_PDROP_TIME, readAutomationUpToPos);
+		reader.exitTag("drumPitchDropTime");
+	}
+	else if (!strcmp(tagName, "drumClickVolume")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_CLICK_VOLUME, readAutomationUpToPos);
+		reader.exitTag("drumClickVolume");
+	}
+	else if (!strcmp(tagName, "drumClickDecay")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_CLICK_DECAY, readAutomationUpToPos);
+		reader.exitTag("drumClickDecay");
+	}
+	else if (!strcmp(tagName, "drumTune")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_TUNE, readAutomationUpToPos);
+		reader.exitTag("drumTune");
+	}
+	else if (!strcmp(tagName, "drumNoiseDecay")) {
+		ENSURE_PARAM_MANAGER_EXISTS
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_NOISE_DECAY, readAutomationUpToPos);
+		reader.exitTag("drumNoiseDecay");
+	}
+
 	else if (!strcmp(tagName, "midiOutput")) {
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
@@ -3394,6 +3451,40 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	return true;
 }
 
+void Sound::applyDrumSynthPreset(const DrumSynthPreset& preset, ModelStackWithThreeMainThings* modelStack) {
+	killAllVoices();
+
+	// Through the parameter's control, the same layer a knob edit writes - see applyTemplate()'s setRawParam
+	auto setRawParam = [&](int32_t p, int32_t value) {
+		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
+		if (modelStackWithParam->autoParam != nullptr) {
+			modelStackWithParam->paramCollection->setValueFromControl(value, modelStackWithParam);
+		}
+	};
+	auto setParam = [&](int32_t p, int8_t userValue) { setRawParam(p, getParamFromUserValue(p, userValue)); };
+
+	// Envelope 1 open: attack 0, hold at the top, a long release, so the engine's own decay envelopes shape the drum
+	// and the external envelope never cuts it short or clicks on note-off
+	envelopeConfig[0] = {.mode = deluge::modulation::EnvelopeMode::AHD};
+	setParam(params::LOCAL_ENV_0_ATTACK, 0);
+	setParam(params::LOCAL_ENV_0_DECAY, 50);
+	setParam(params::LOCAL_ENV_0_RELEASE, 25);
+
+	// The drum engine's own params
+	setParam(params::LOCAL_DRUM_TUNE, preset.tune);
+	setParam(params::LOCAL_DRUM_DECAY, preset.decay);
+	setParam(params::LOCAL_DRUM_NOISE_DECAY, preset.noiseDecay);
+	setParam(params::LOCAL_DRUM_PITCH_DROP, preset.pitchDrop);
+	setParam(params::LOCAL_DRUM_PDROP_TIME, preset.pitchDropTime);
+	setParam(params::LOCAL_DRUM_CLICK_VOLUME, preset.clickVolume);
+	setParam(params::LOCAL_DRUM_CLICK_DECAY, preset.clickDecay);
+
+	// The tone and the noise: their levels and the tone's oscillator
+	setParam(params::LOCAL_OSC_A_VOLUME, preset.oscVolume);
+	setParam(params::LOCAL_NOISE_VOLUME, preset.noiseVolume);
+	sources[0].setOscType(preset.oscType);
+}
+
 bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
                               int32_t userAmount, std::optional<Polarity> polarity) {
 	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
@@ -3557,6 +3648,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
+		case SynthMode::DRUM:
 		case SynthMode::PHYSICAL:
 			break;
 		}
@@ -3606,6 +3698,12 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			// No unison yet: a physical voice's parts cost far more than a subtractive one's (the voices are killed)
+			setNumUnison(1, nullptr);
+			break;
+		case SynthMode::DRUM:
+			// A single tone oscillator (the noise and click come from voice_drum.cpp); mono, since drum voices are
+			// cheap and unison would just multiply the per-pad cost
+			sources[0].setOscType(OscType::SINE);
 			setNumUnison(1, nullptr);
 			break;
 		case SynthMode::SUBTRACTIVE:
@@ -4590,6 +4688,34 @@ bool Sound::readParamTagFromFile(Deserializer& reader, char const* tagName, Para
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_FOLD, readAutomationUpToPos);
 		reader.exitTag("waveFold");
 	}
+	else if (!strcmp(tagName, "drumDecay")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_DECAY, readAutomationUpToPos);
+		reader.exitTag("drumDecay");
+	}
+	else if (!strcmp(tagName, "drumPitchDrop")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_PITCH_DROP, readAutomationUpToPos);
+		reader.exitTag("drumPitchDrop");
+	}
+	else if (!strcmp(tagName, "drumPitchDropTime")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_PDROP_TIME, readAutomationUpToPos);
+		reader.exitTag("drumPitchDropTime");
+	}
+	else if (!strcmp(tagName, "drumClickVolume")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_CLICK_VOLUME, readAutomationUpToPos);
+		reader.exitTag("drumClickVolume");
+	}
+	else if (!strcmp(tagName, "drumClickDecay")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_CLICK_DECAY, readAutomationUpToPos);
+		reader.exitTag("drumClickDecay");
+	}
+	else if (!strcmp(tagName, "drumTune")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_TUNE, readAutomationUpToPos);
+		reader.exitTag("drumTune");
+	}
+	else if (!strcmp(tagName, "drumNoiseDecay")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_DRUM_NOISE_DECAY, readAutomationUpToPos);
+		reader.exitTag("drumNoiseDecay");
+	}
 
 	else if (!strcmp(tagName, "envelope1")) {
 		reader.match('{');
@@ -4888,6 +5014,13 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	patchedParams->writeParamAsAttribute(writer, "hpfMorph", params::LOCAL_HPF_MORPH, writeAutomation);
 
 	patchedParams->writeParamAsAttribute(writer, "waveFold", params::LOCAL_FOLD, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumDecay", params::LOCAL_DRUM_DECAY, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumPitchDrop", params::LOCAL_DRUM_PITCH_DROP, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumPitchDropTime", params::LOCAL_DRUM_PDROP_TIME, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumClickVolume", params::LOCAL_DRUM_CLICK_VOLUME, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumClickDecay", params::LOCAL_DRUM_CLICK_DECAY, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumTune", params::LOCAL_DRUM_TUNE, writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "drumNoiseDecay", params::LOCAL_DRUM_NOISE_DECAY, writeAutomation);
 
 	writer.writeOpeningTagEnd();
 

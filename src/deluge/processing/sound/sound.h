@@ -34,6 +34,7 @@
 #include "modulation/patch/polarity.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/drum_synth_presets.h"
 #include "processing/sound/sound_template.h"
 #include "processing/source.h"
 #include "util/misc.h"
@@ -311,6 +312,12 @@ public:
 	/// memory to rebuild the patching. Returns why none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the
 	/// caller to show, or NONE
 	[[nodiscard]] Error setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack);
+	/// Writes one of the built-in DrumSynth presets (see drum_synth_presets.h) onto this sound, through the same
+	/// parameter control a knob edit uses, so it lands on the layer the sound's menus read. Envelope 1 goes to an
+	/// open AHD - attack 0, hold at the top, release long - so the engine's own envelopes shape the drum and the
+	/// external one stays out of the way. The tone's oscillator type and the tone/noise levels come with the preset;
+	/// volume, filters, FX and cables are left as the user had them. Uses the param manager in @p modelStack.
+	void applyDrumSynthPreset(const DrumSynthPreset& preset, ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);

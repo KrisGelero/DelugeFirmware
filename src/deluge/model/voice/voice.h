@@ -86,6 +86,15 @@ public:
 	PairedSourceControls virtualAnalogLastTime;
 	/// SynthMode::PHYSICAL: the exciters' and resonators' state
 	PhysicalVoiceMemory physical_;
+	/// SynthMode::DRUM: the drum voice's envelope state, kept across the note's render blocks
+	struct DrumState {
+		int32_t decayEnv = 0;  ///< q30 amplitude of the tone body (2^30 = 1.0)
+		int32_t noiseEnv = 0;  ///< q30 amplitude of the noise body, on its own decay (2^30 = 1.0)
+		int32_t clickEnv = 0;  ///< q30 amplitude of the click transient
+		int32_t transEnv = 0;  ///< q30 amplitude of the transient's attack burst (2^30 = 1.0)
+		int32_t pitchDrop = 0; ///< q24 pitch ratio the next block starts from (2^24 = 1.0)
+		int32_t onset = 0;     ///< samples left in the note-onset ramp that keeps the noise/click start from stepping
+	} drum_;
 
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
@@ -183,6 +192,14 @@ private:
 	[[gnu::noinline]] void renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
 	                                      bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
 	                                      const int32_t* amplitudesAtEnd);
+
+	/// SynthMode::DRUM: render the drum voice's tone oscillator into @p oscBuffer, added to whatever is already
+	/// there (the noise from the common path, or silence), with the shared decay envelope, the click transient and
+	/// the pitch drop. @p amplitudeStart/@p amplitudeIncrement ramp the tone's source amplitude across the block.
+	/// In voice_drum.cpp
+	[[gnu::noinline]] void renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSamples,
+	                                  int32_t overallPitchAdjust, int32_t amplitudeStart, int32_t amplitudeIncrement,
+	                                  bool firstRender);
 
 	void renderSineWaveWithFeedback(int32_t* thisSample, int32_t numSamples, uint32_t* phase, int32_t amplitude,
 	                                uint32_t phaseIncrement, int32_t feedbackAmount, int32_t* lastFeedbackValue,

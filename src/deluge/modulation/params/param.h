@@ -124,6 +124,15 @@ enum Local : ParamType {
 	LOCAL_ENV_2_RELEASE,
 	LOCAL_ENV_3_RELEASE,
 
+	// DrumSynth params (voice_drum.cpp); only read when SynthMode::DRUM
+	LOCAL_DRUM_DECAY,
+	LOCAL_DRUM_PITCH_DROP,
+	LOCAL_DRUM_PDROP_TIME,
+	LOCAL_DRUM_CLICK_VOLUME,
+	LOCAL_DRUM_CLICK_DECAY,
+	LOCAL_DRUM_TUNE,
+	LOCAL_DRUM_NOISE_DECAY,
+
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,
 };

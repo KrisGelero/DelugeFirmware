@@ -193,6 +193,7 @@ enum class UIType : uint8_t {
 	DX_BROWSER,
 	INSTRUMENT_CLIP,
 	KEYBOARD_SCREEN,
+	LOAD_DRUM_SYNTH_PRESET,
 	LOAD_INSTRUMENT_PRESET,
 	LOAD_MIDI_DEVICE_DEFINITION,
 	LOAD_PATTERN,
@@ -427,6 +428,7 @@ enum class SynthMode : uint8_t {
 	FM,
 	RINGMOD,
 	VIRTUAL_ANALOG, ///< Two oscillators, each with a warper (src/dsp/fixed/osc/analog)
+	DRUM,           ///< Lightweight drum synthesis: tone osc with pitch drop, noise, click (voice_drum.cpp)
 	PHYSICAL,       ///< Two exciters, each driving a resonator (src/dsp/fixed/osc/physical)
 };
 constexpr int kNumSynthModes = util::to_underlying(::SynthMode::PHYSICAL) + 1;

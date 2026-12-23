@@ -506,6 +506,7 @@ EnumStringMap<UIType, util::to_underlying(UIType::UI_TYPE_COUNT)> uiTypeMap = {
       {UIType::DX_BROWSER, "dx_browser"},
       {UIType::INSTRUMENT_CLIP, "instrument_clip"},
       {UIType::KEYBOARD_SCREEN, "keyboard_screen"},
+      {UIType::LOAD_DRUM_SYNTH_PRESET, "load_drum_synth_preset"},
       {UIType::LOAD_INSTRUMENT_PRESET, "load_instrument_preset"},
       {UIType::LOAD_MIDI_DEVICE_DEFINITION, "load_midi_device_definition"},
       {UIType::LOAD_PATTERN, "load_pattern"},

@@ -228,6 +228,7 @@ bool isAiffFilename(char const* filename);
 char const* getFileNameFromEndOfPath(char const* filePathChars);
 
 int32_t lookupReleaseRate(int32_t input);
+int32_t lookupDrumTau(int32_t input);
 int32_t getParamFromUserValue(uint8_t p, int8_t userValue);
 int32_t getLookupIndexFromValue(int32_t value, const int32_t* table, int32_t maxIndex);
 int32_t instantTan(int32_t input);

@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
+#include "gui/ui/load/load_drum_preset_ui.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_midi_device_definition_ui.h"
 #include "gui/ui/load/load_pattern_ui.h"
@@ -412,6 +413,35 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on, 
 			}
 			InstrumentClip* clip = getCurrentInstrumentClip();
 			Output* output = clip->output;
+
+			// DrumSynth: when the clip's sound - or, on a kit, its selected drum - is in DrumSynth mode, Load +
+			// Synth opens the built-in drum preset browser instead of the card's synth browser
+			if (b == SYNTH) {
+				Sound* drumSynthSound = nullptr;
+				bool drumSynthIsKitDrum = false;
+				if (output->type == OutputType::SYNTH) {
+					Sound* sound = static_cast<SoundInstrument*>(output);
+					if (sound->synthMode == SynthMode::DRUM) {
+						drumSynthSound = sound;
+					}
+				}
+				else if (output->type == OutputType::KIT) {
+					Drum* drum = static_cast<Kit*>(output)->selectedDrum;
+					if (drum != nullptr && drum->type == DrumType::SOUND) {
+						SoundDrum* soundDrum = static_cast<SoundDrum*>(drum);
+						if (soundDrum->synthMode == SynthMode::DRUM && clip->getNoteRowForDrum(soundDrum) != nullptr) {
+							drumSynthSound = soundDrum;
+							drumSynthIsKitDrum = true;
+						}
+					}
+				}
+				if (drumSynthSound != nullptr) {
+					loadDrumSynthPresetUI.setup(drumSynthSound, clip, drumSynthIsKitDrum);
+					openUI(&loadDrumSynthPresetUI);
+					return ActionResult::DEALT_WITH;
+				}
+			}
+
 			OutputType oldOutputType = output->type;
 			Instrument* instrument = (Instrument*)output;
 			// don't allow clip type change if clip is not empty

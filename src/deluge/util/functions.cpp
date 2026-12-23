@@ -166,6 +166,20 @@ int32_t getParamNeutralValue(int32_t p) {
 	case params::GLOBAL_MOD_FX_DEPTH:
 		return 526133494; // 2% lower than 536870912
 
+	// DrumSynth (voice_drum.cpp). The time params (DECAY/NOISE_DECAY/PDROP_TIME/CLICK_DECAY) are mapped by
+	// lookupDrumTau in getFinalParameterValueExpWithDumbEnvelopeHack, and TUNE/PITCH_DROP by dedicated linear
+	// semitone scaling there - none of them uses the neutral value as a multiplier, so these are placeholders.
+	// CLICK_VOLUME goes through the plain exp path and keeps its neutral.
+	case params::LOCAL_DRUM_DECAY:
+	case params::LOCAL_DRUM_NOISE_DECAY:
+	case params::LOCAL_DRUM_PITCH_DROP:
+	case params::LOCAL_DRUM_PDROP_TIME:
+	case params::LOCAL_DRUM_CLICK_DECAY:
+	case params::LOCAL_DRUM_TUNE:
+		return 0; // unused: dedicated branches in getFinalParameterValueExpWithDumbEnvelopeHack
+	case params::LOCAL_DRUM_CLICK_VOLUME:
+		return 1048576; // click amplitude (plain exp path)
+
 	default:
 		return 0;
 	}
@@ -250,6 +264,30 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	// TODO: this is horribly hard-coded, but works for now
 	if (params::LOCAL_ENV_0_DECAY <= p && p <= params::LOCAL_ENV_3_RELEASE) {
 		return multiply_32x32_rshift32(paramNeutralValue, lookupReleaseRate(patchedValue));
+	}
+	// DrumSynth TUNE: map the whole patched range (ideally +- 536870912, the "1" of the cable maths) linearly
+	// onto -36..+12 semitones relative to the note the drum was triggered with, returned in 8.8 fixed point
+	// (semitones << 8). voice_drum.cpp reads this to place the drum's fundamental, which is what makes sub-bass
+	// kicks reachable at all (kit drums trigger at a fixed note).
+	if (p == params::LOCAL_DRUM_TUNE) {
+		int64_t scaled = ((int64_t)patchedValue + 536870912) * 12288; // (patched+2^29)/2^29 * 48 * 256
+		return (int32_t)((scaled >> 30) - 9216);                      // semitones << 8, in [-9216, +3072]
+	}
+	// DrumSynth PITCH_DROP: the same linear scaling, but from zero - 0..48 semitones (semitones << 8) of glide
+	// starting above the fundamental. Knob 0 = no drop, knob 50 = 4 octaves.
+	if (p == params::LOCAL_DRUM_PITCH_DROP) {
+		int64_t scaled = ((int64_t)patchedValue + 536870912) * 12288;
+		return (int32_t)(scaled >> 30); // semitones << 8, in [0, 12288]
+	}
+	// DrumSynth TRANSIENT: the attack burst's amount. The knob's whole 0..50 range lands on patched
+	// 0..~2^31 (see getParamFromUserValue); only the positive half becomes boost, so the parameter's
+	// default and any patch saved before it existed render with the transient off. Knob 50 = +100%
+	// on each body envelope's attack.
+	// DrumSynth time params: knob position to a decay time constant in samples, on a logarithmic 1ms..3s scale
+	// (drumTauTable64). Lower knob = shorter decay, the way every other decay on the Deluge behaves.
+	if (p == params::LOCAL_DRUM_DECAY || p == params::LOCAL_DRUM_PDROP_TIME || p == params::LOCAL_DRUM_CLICK_DECAY
+	    || p == params::LOCAL_DRUM_NOISE_DECAY) {
+		return lookupDrumTau(patchedValue);
 	}
 	if (params::LOCAL_ENV_0_ATTACK <= p && p <= params::LOCAL_ENV_3_ATTACK) {
 		patchedValue = -patchedValue;
@@ -811,6 +849,9 @@ char const* synthModeToString(SynthMode synthMode) {
 
 	case SynthMode::PHYSICAL:
 		return "physical";
+
+	case SynthMode::DRUM:
+		return "drum";
 	}
 	__builtin_unreachable();
 }
@@ -827,6 +868,9 @@ SynthMode stringToSynthMode(char const* string) {
 	}
 	else if (!strcmp(string, "physical")) {
 		return SynthMode::PHYSICAL;
+	}
+	else if (!strcmp(string, "drum")) {
+		return SynthMode::DRUM;
 	}
 	else {
 		return SynthMode::SUBTRACTIVE;
@@ -1368,6 +1412,28 @@ int32_t lookupReleaseRate(int32_t input) {
 	}
 	int32_t value1 = releaseRateTable64[whichValue];
 	int32_t value2 = releaseRateTable64[whichValue + 1];
+	return (multiply_32x32_rshift32(value2, howMuchFurther)
+	        + multiply_32x32_rshift32(value1, 2147483647 - howMuchFurther))
+	       << 1;
+}
+
+// The DrumSynth twin of lookupReleaseRate: the same +- 536870912 input range lands on the same 0..64 index,
+// but drumTauTable64 stores decay time constants in samples (increasing) instead of rates (decreasing), so
+// knob 0 = 44 samples (1 ms) and knob 50 = 132300 (3 s) at 44.1 kHz. The <<1 compensates the interpolation
+// weights summing to 2^31 rather than 2^32, exactly as in lookupReleaseRate.
+int32_t lookupDrumTau(int32_t input) {
+	int32_t magnitude = 24;
+	int32_t whichValue = input >> magnitude;
+	int32_t howMuchFurther = (input << (31 - magnitude)) & 2147483647;
+	whichValue += 32; // Put it in the range 0 to 64
+	if (whichValue < 0) {
+		return drumTauTable64[0];
+	}
+	else if (whichValue >= 64) {
+		return drumTauTable64[64];
+	}
+	int32_t value1 = drumTauTable64[whichValue];
+	int32_t value2 = drumTauTable64[whichValue + 1];
 	return (multiply_32x32_rshift32(value2, howMuchFurther)
 	        + multiply_32x32_rshift32(value1, 2147483647 - howMuchFurther))
 	       << 1;
