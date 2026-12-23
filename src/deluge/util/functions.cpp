@@ -176,6 +176,7 @@ int32_t getParamNeutralValue(int32_t p) {
 	case params::LOCAL_DRUM_PDROP_TIME:
 	case params::LOCAL_DRUM_CLICK_DECAY:
 	case params::LOCAL_DRUM_TUNE:
+	case params::LOCAL_DRUM_TRANSIENT:
 		return 0; // unused: dedicated branches in getFinalParameterValueExpWithDumbEnvelopeHack
 	case params::LOCAL_DRUM_CLICK_VOLUME:
 		return 1048576; // click amplitude (plain exp path)
@@ -283,6 +284,11 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	// 0..~2^31 (see getParamFromUserValue); only the positive half becomes boost, so the parameter's
 	// default and any patch saved before it existed render with the transient off. Knob 50 = +100%
 	// on each body envelope's attack.
+	if (p == params::LOCAL_DRUM_TRANSIENT) {
+		// patched >> 1 puts knob 50's ~2^31 at exactly 2^30 = +100%; a cable-driven negative stays at 0 (off),
+		// never cutting the attack below the body's normal envelope.
+		return patchedValue > 0 ? patchedValue >> 1 : 0;
+	}
 	// DrumSynth time params: knob position to a decay time constant in samples, on a logarithmic 1ms..3s scale
 	// (drumTauTable64). Lower knob = shorter decay, the way every other decay on the Deluge behaves.
 	if (p == params::LOCAL_DRUM_DECAY || p == params::LOCAL_DRUM_PDROP_TIME || p == params::LOCAL_DRUM_CLICK_DECAY
@@ -1457,6 +1463,9 @@ int32_t getParamFromUserValue(uint8_t p, int8_t userValue) {
 	case params::PATCH_CABLE:
 	case params::STATIC_SIDECHAIN_VOLUME:
 		return userValue * 21474836;
+
+	case params::LOCAL_DRUM_TRANSIENT:
+		return userValue * 42949672; // unipolar: the whole 0..50 knob lands on 0..~2^31, knob 0 = transient off
 
 	case params::UNPATCHED_START + params::UNPATCHED_BASS:
 	case params::UNPATCHED_START + params::UNPATCHED_TREBLE:

@@ -13,7 +13,7 @@
 /// and no paired sources, that's a handful of instructions per sample - comfortably inside the budget for several
 /// drum pads sounding at once.
 ///
-/// The seven DrumSynth params (LOCAL_DRUM_*) are only read here; see param.h and voice_drum's use below.
+/// The eight DrumSynth params (LOCAL_DRUM_*) are only read here; see param.h and voice_drum's use below.
 
 #include "definitions_cxx.hpp"
 #include "dsp/oscillators/oscillator.h"
@@ -50,6 +50,14 @@ constexpr int32_t kClickMinAmpBase = 2048;
 
 /// Once the click envelope has decayed below this it contributes nothing audible; stop spending multiplies on it.
 constexpr int32_t kClickEnvFloor = 1024;
+
+/// The transient burst's decay time constant in samples (~2 ms at 44.1 kHz): fast enough that the boost reads as a
+/// snap on the attack and settles into the bodies' own decays, not as a louder body.
+constexpr int32_t kTransientTauSamples = 88;
+
+/// Once the transient envelope has decayed below this its boost is inaudible; drop it to zero and stop spending the
+/// saturating adds on it.
+constexpr int32_t kTransEnvFloor = 1024;
 
 /// The noise and the click both start at full amplitude on the voice's first sample; a white-noise step that
 /// large is heard as a digital pop layered on the hit. They ramp in over this many samples instead - fast enough
@@ -94,6 +102,11 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	bool clickOn = clickAmpBase >= kClickMinAmpBase;
 	int32_t aClick = onePoleCoefficient(paramFinalValues[params::LOCAL_DRUM_CLICK_DECAY], 2, 4410);
 
+	// The transient: LOCAL_DRUM_TRANSIENT arrives as a q30 boost amount (0..2^30 = 0..+100%, see
+	// getFinalParameterValueExpWithDumbEnvelopeHack); clamped again here so nothing can push it past that.
+	int32_t transBoost = std::clamp(paramFinalValues[params::LOCAL_DRUM_TRANSIENT], (int32_t)0, (int32_t)(1 << 30));
+	int32_t aTrans = onePoleCoefficient(kTransientTauSamples, 16, 131088);
+
 	// --- the drum's fundamental: the note the drum was triggered with, moved by LOCAL_DRUM_TUNE. Every kit drum is
 	// triggered at the same note, so without this the lowest frequency a drum voice could reach was that note's pitch
 	// - far too high for a kick. The pitch drop below glides down *to* this fundamental, not to the triggered note.
@@ -108,6 +121,7 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 		drum_.decayEnv = 1 << 30;
 		drum_.noiseEnv = 1 << 30;
 		drum_.clickEnv = clickOn ? (1 << 30) : 0;
+		drum_.transEnv = transBoost;
 		drum_.pitchDrop = kPitchDropRatioQ24[pdSemis];
 		drum_.onset = kDrumOnsetSamples;
 		// Every hit restarts the waveform from a defined point, exactly like the oscillator menu's retrigger-phase
@@ -183,6 +197,7 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	int32_t decayEnv = drum_.decayEnv;
 	int32_t noiseEnv = drum_.noiseEnv;
 	int32_t clickEnv = drum_.clickEnv;
+	int32_t transEnv = drum_.transEnv;
 	int32_t onset = drum_.onset;
 
 	int32_t* __restrict__ out = oscBuffer;
@@ -198,8 +213,26 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 		// <<2 puts the sum back at exactly the scale the noise pre-render and the tone arrive at. With the scaling
 		// exact - and no makeup gain or compressor - this leaves the engine at the same level the other synth modes
 		// render at, so the shared VCA and output loop treat it identically: same knobs, same loudness.
-		int32_t sample = ((multiply_32x32_rshift32(*out, noiseEnv) << 2) * ramp) >> 4;
-		sample += multiply_32x32_rshift32(*tone, decayEnv) << 2;
+		int32_t sample;
+		if (transEnv > kTransEnvFloor) {
+			// The transient's burst rides on top of both body envelopes for its first few milliseconds. The q30
+			// sum is done in unsigned and saturated, so the boost can never wrap: at knob 50 each body's attack
+			// is at +100%, settling into the decays above as the burst fades.
+			uint32_t toneEnvU = (uint32_t)decayEnv + (uint32_t)transEnv;
+			uint32_t noiseEnvU = (uint32_t)noiseEnv + (uint32_t)transEnv;
+			int32_t toneEnv = toneEnvU > 0x7FFFFFFF ? (int32_t)0x7FFFFFFF : (int32_t)toneEnvU;
+			int32_t noiseEnvNow = noiseEnvU > 0x7FFFFFFF ? (int32_t)0x7FFFFFFF : (int32_t)noiseEnvU;
+			sample = ((multiply_32x32_rshift32(*out, noiseEnvNow) << 2) * ramp) >> 4;
+			sample += multiply_32x32_rshift32(*tone, toneEnv) << 2;
+			transEnv = multiply_32x32_rshift32(transEnv, aTrans) << 2;
+			if (transEnv < kTransEnvFloor) {
+				transEnv = 0;
+			}
+		}
+		else {
+			sample = ((multiply_32x32_rshift32(*out, noiseEnv) << 2) * ramp) >> 4;
+			sample += multiply_32x32_rshift32(*tone, decayEnv) << 2;
+		}
 		if (clickOn && clickEnv > kClickEnvFloor) {
 			// The click's amplitude carries the same <<2, so it renders at exactly the scale of the common path's
 			// noise pre-render - getNoise() * amplitude >> 32 - at the same level.
@@ -217,5 +250,6 @@ void Voice::renderDrum(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	drum_.decayEnv = decayEnv;
 	drum_.noiseEnv = noiseEnv;
 	drum_.clickEnv = clickEnv;
+	drum_.transEnv = transEnv;
 	drum_.onset = onset;
 }

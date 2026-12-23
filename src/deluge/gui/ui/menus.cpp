@@ -1682,10 +1682,12 @@ patched_param::IntegerDrum drumTuneMenu{STRING_FOR_DRUM_TUNE_SHORT, STRING_FOR_P
                                         params::LOCAL_DRUM_TUNE};
 patched_param::IntegerDrum drumNoiseDecayMenu{STRING_FOR_DRUM_NOISE_DECAY_SHORT,
                                               STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY, params::LOCAL_DRUM_NOISE_DECAY};
+patched_param::IntegerDrum drumTransientMenu{STRING_FOR_DRUM_TRANSIENT_SHORT, STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT,
+                                             params::LOCAL_DRUM_TRANSIENT};
 submenu::DrumSynth drumSynthMenu{
     STRING_FOR_DRUM_SYNTH,
     {&drumTuneMenu, &drumDecayMenu, &drumNoiseDecayMenu, &drumPitchDropMenu, &drumPitchDropTimeMenu,
-     &drumClickVolumeMenu, &drumClickDecayMenu},
+     &drumClickVolumeMenu, &drumClickDecayMenu, &drumTransientMenu},
 };
 
 HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};

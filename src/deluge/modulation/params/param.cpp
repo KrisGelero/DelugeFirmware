@@ -171,6 +171,7 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_DRUM_CLICK_DECAY]         = "Drum click decay",
 	    [LOCAL_DRUM_TUNE]                = "Drum tune",
 	    [LOCAL_DRUM_NOISE_DECAY]         = "Drum noise decay",
+	    [LOCAL_DRUM_TRANSIENT]           = "Drum transient",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
 	    [GLOBAL_REVERB_AMOUNT]           = "Reverb amt",
@@ -338,6 +339,7 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_DRUM_CLICK_DECAY] = STRING_FOR_PARAM_LOCAL_DRUM_CLICK_DECAY,
 	    [LOCAL_DRUM_TUNE] = STRING_FOR_PARAM_LOCAL_DRUM_TUNE,
 	    [LOCAL_DRUM_NOISE_DECAY] = STRING_FOR_PARAM_LOCAL_DRUM_NOISE_DECAY,
+	    [LOCAL_DRUM_TRANSIENT] = STRING_FOR_PARAM_LOCAL_DRUM_TRANSIENT,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
 	    [GLOBAL_REVERB_AMOUNT] = STRING_FOR_PARAM_GLOBAL_REVERB_AMOUNT,
@@ -853,6 +855,8 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 			return "drumTune";
 		case LOCAL_DRUM_NOISE_DECAY:
 			return "drumNoiseDecay";
+		case LOCAL_DRUM_TRANSIENT:
+			return "drumTransient";
 		case LOCAL_MODULATOR_0_FEEDBACK:
 			return "modulator1Feedback";
 
